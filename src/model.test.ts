@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { canCertifyOneMeter, Course, punch, remaining, Session } from './model';
-import { makeRouter, recommend } from './routing';
+import { makeRouter, nextTurn, recommend } from './routing';
 import { calibration } from './location';
 
 const layout: Course = {
@@ -60,4 +60,9 @@ test('calibration recovers control coordinates and rejects collinear locations',
   assert.ok(value);
   assert.deepEqual(value.project(anchors[2]).map(Math.round), [0, 10]);
   assert.equal(calibration([anchors[0], anchors[0], anchors[2]]), null);
+});
+
+test('route instructions use turns on the recorded route', () => {
+  assert.deepEqual(nextTurn([[0, 0], [20, 0], [20, 20]], [4, 1]), { xy: [20, 0], direction: '右转' });
+  assert.equal(nextTurn([[0, 0], [20, 0]], [0, 100]), null);
 });

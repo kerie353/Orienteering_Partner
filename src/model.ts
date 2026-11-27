@@ -13,7 +13,7 @@ export type Method = 'manual' | 'simulated';
 export type Punch = { markerId: string; elapsed: number; method: Method };
 export type Session = {
   id: string; course: Course; started: number; ended?: number; status: 'running' | 'finished' | 'stopped';
-  punches: Punch[]; simulated: boolean;
+  punches: Punch[]; simulated: boolean; track?: XY[];
 };
 
 export const distance = (a: XY, b: XY) => Math.hypot(a[0] - b[0], a[1] - b[1]);

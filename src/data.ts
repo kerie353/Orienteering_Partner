@@ -62,7 +62,11 @@ export function builtin(number: number): Course {
     mode: number === 4 || number === 6 ? 'score' : 'ordered',
     source: number, width: size[0], height: size[1], printedKm: sheet.printedLengthKm,
     finishLeg: sheet.printedFinishLegM, markers,
-    edges: [],
+    edges: number === 2 ? [{
+      id: 'photo-34-33', a: 'c-34', b: 'c-33',
+      line: [markers[1].xy, ...[[1504, 805], [1515, 877], [1520, 937], [1520, 1041]]
+        .map(sourceToDisplay), markers[2].xy],
+    }] : [],
     anchors: [],
   };
 }

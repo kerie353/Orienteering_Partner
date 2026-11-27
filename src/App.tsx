@@ -13,8 +13,8 @@ import MapView from './MapView';
 import { images, originalOrder, proofFor, sampleCourses } from './data';
 import { selectPhoto } from './importPhoto';
 import { calibration, Fix } from './location';
-import { clock, controls, Course, Edge, Marker, Mode, punch, remaining, Role, Session, validate, XY } from './model';
-import { makeRouter, recommend } from './routing';
+import { clock, controls, Course, distance, Edge, Marker, Mode, punch, remaining, Role, Session, validate, XY } from './model';
+import { makeRouter, nextTurn, recommend } from './routing';
 import { emptyState, read, State, write } from './store';
 
 const colors = { ink: '#162d23', forest: '#183d2c', lime: '#d9f477', bg: '#f4f5ee', white: '#fffef9',
@@ -80,8 +80,10 @@ function AppContent() {
   const activeElapsed = active ? elapsedTime(active) : 0;
   const shown = page === 'run' && active ? active.course : course;
   const transform = useMemo(() => calibration(shown.anchors), [shown.anchors]);
-  const position = fix && gps && transform && now - fix.timestamp <= 15000 && fix.accuracy <= 35
+  const projected = fix && gps && transform && now - fix.timestamp <= 15000 && fix.accuracy <= 35
     ? transform.project(fix) : undefined;
+  const position = projected?.every((coordinate, axis) => coordinate >= 0 &&
+    coordinate <= (axis === 0 ? shown.width : shown.height)) ? projected : undefined;
   useEffect(() => {
     if (!gps || page !== 'run') return;
     let disposed = false;
@@ -130,6 +132,30 @@ function AppContent() {
   const targetMarker = shown.markers.find((marker) => marker.id === routeTarget);
   const panelMarker = selectedMarker ?? targetMarker;
   const estimate = panelMarker && transform?.locate(panelMarker.xy);
+  const goal = targetMarker && transform?.locate(targetMarker.xy);
+  const approach = fix && goal && position ? {
+    north: (goal.latitude - fix.latitude) * 111320,
+    east: (goal.longitude - fix.longitude) * 111320 * Math.cos(fix.latitude * Math.PI / 180),
+  } : undefined;
+  const remainingMeters = approach && Math.hypot(approach.east, approach.north);
+  const heading = approach && ['北', '东北', '东', '东南', '南', '西南', '西', '西北'][
+    (Math.round(Math.atan2(approach.east, approach.north) * 4 / Math.PI) + 8) % 8];
+  const turn = route.length > 1 ? nextTurn(route, position ?? route[0]) : null;
+  const turnLocation = turn && transform?.locate(turn.xy);
+  const turnMeters = turnLocation && fix && position ? Math.hypot(
+    (turnLocation.latitude - fix.latitude) * 111320,
+    (turnLocation.longitude - fix.longitude) * 111320 * Math.cos(fix.latitude * Math.PI / 180),
+  ) : undefined;
+  const lastFix = useRef(0);
+  useEffect(() => {
+    if (!position || !fix || page !== 'run' || !gps || fix.timestamp === lastFix.current) return;
+    lastFix.current = fix.timestamp;
+    const state = current.current;
+    if (!state.active || state.active.simulated) return;
+    const trail = state.active.track ?? [];
+    if (trail.length && distance(position, trail[trail.length - 1]) < 2) return;
+    commit({ ...state, active: { ...state.active, track: [...trail.slice(-2999), position] } });
+  }, [position, fix, gps, page]);
 
   function commit(next: State) {
     current.current = next;
@@ -325,6 +351,10 @@ function AppContent() {
               <Text style={styles.timer}>{clock((result.ended ?? result.started) - result.started)}</Text>
               <Text style={styles.heroDetail}>{result.course.name} · 到访 {result.punches.filter((p) => p.markerId !== endpoint(result.course, 'finish')?.id).length}/{controls(result.course).length}</Text>
             </View>
+            {result.track && result.track.length > 1 && <View style={styles.mapBox}>
+              <MapView course={result.course} track={result.track} done={result.punches.map((visit) => visit.markerId)}
+                onEvent={() => {}} />
+            </View>}
             <Text variant="titleLarge" style={styles.section}>分段成绩</Text>
             {result.punches.map((visit, index) => <View key={visit.markerId} style={styles.resultRow}>
               <Text style={styles.bold}>{label(result.course.markers.find((point) => point.id === visit.markerId))}</Text>
@@ -372,7 +402,8 @@ function AppContent() {
             <MapView key={shown.id + ':' + shown.source} course={shown} target={routeTarget} selected={selected}
               done={active && page === 'run' ? active.punches.map((item) => item.markerId) : []}
               route={page === 'edit' ? [] : route} draft={line?.points} showNetwork={page === 'edit'}
-              position={page === 'edit' ? anchor : position} focus={focus} onEvent={onMap} />
+              position={page === 'edit' ? anchor : position} track={page === 'run' ? active?.track : undefined}
+              focus={focus} onEvent={onMap} />
           </View>
           {page === 'edit' ? <>
             {tool === 'route' && <View style={styles.chips}>
@@ -408,8 +439,15 @@ function AppContent() {
                 {estimate ? ` · ${estimate.latitude.toFixed(5)}, ${estimate.longitude.toFixed(5)}（估计）` :
                   ` · 图上 ${Math.round(panelMarker.xy[0])}, ${Math.round(panelMarker.xy[1])}`}</Text>}
               {proof && <Image source={proof} style={styles.proof} resizeMode="contain" accessibilityLabel="纸质点标说明原表" />}
-              <Text style={styles.muted}>{route.length > 1 ? (connected ? '绿色路线沿已录入的步行路段' : '地图仅显示当前已连接路段')
+              <Text style={styles.muted}>{route.length > 1 ? (connected ? '绿色路线沿已录入路段，通行待走测' : '地图仅显示当前已连接路段')
                 : '当前路段待标绘，可按图上点位练习'}</Text>
+              {page === 'run' && turn && <Text style={styles.bold}>
+                {turnMeters !== undefined && turn.direction !== '沿路线前行' ? `约 ${Math.round(turnMeters)} 米后` : ''}
+                {turn.direction}
+              </Text>}
+              {page === 'run' && remainingMeters !== undefined && <Text style={styles.bold}>
+                {label(targetMarker)} · {heading ? `向${heading} · ` : ''}直线约 {Math.round(remainingMeters)} 米
+              </Text>}
             </View>
             {page === 'course' ? <>
               {shown.mode === 'score' && suggestion.complete && suggestion.order.length > 0 && <Text style={styles.muted}>
@@ -430,6 +468,8 @@ function AppContent() {
               }}>{active.simulated ? '模拟到访' : '手动确认到访'}</Button>
               <View style={styles.chips}><Button disabled={!transform} onPress={() => setGps(!gps)}>
                 {gps ? '关闭 GPS 估算' : '开启 GPS 估算'}</Button><Button onPress={stop}>结束训练</Button></View>
+              {active.punches.length > 0 && <Text style={styles.muted}>上一段 {clock(active.punches.at(-1)!.elapsed -
+                (active.punches.at(-2)?.elapsed ?? 0))}</Text>}
               <Text style={styles.muted}>{gps ? (fix ? `手机定位误差约 ${Math.round(fix.accuracy)} 米` : '正在获取定位')
                 : '当前为手动到访 · 1 米自动判定待现场验收'}</Text>
             </>}

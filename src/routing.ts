@@ -90,3 +90,30 @@ export function recommend(from: string, targets: string[], finish: string, route
   }
   return { order, complete: !mask };
 }
+
+/** Locate the next bend along an already selected route in display-map coordinates. */
+export function nextTurn(line: XY[], origin: XY) {
+  let segment = -1;
+  let leastOffset = Infinity;
+  for (let index = 1; index < line.length; index++) {
+    const [a, b] = [line[index - 1], line[index]];
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const squared = dx * dx + dy * dy;
+    if (!squared) continue;
+    const fraction = Math.max(0, Math.min(1, ((origin[0] - a[0]) * dx + (origin[1] - a[1]) * dy) / squared));
+    const offset = distance(origin, [a[0] + fraction * dx, a[1] + fraction * dy]);
+    if (offset < leastOffset) {
+      leastOffset = offset;
+      segment = index;
+    }
+  }
+  if (segment < 0 || leastOffset > 45) return null;
+  for (let index = segment; index + 1 < line.length; index++) {
+    const [a, b, c] = [line[index - 1], line[index], line[index + 1]];
+    const ax = b[0] - a[0], ay = b[1] - a[1], bx = c[0] - b[0], by = c[1] - b[1];
+    const angle = Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
+    if (Math.abs(angle) > Math.PI / 5) return { xy: b, direction: angle > 0 ? '右转' : '左转' };
+  }
+  return { xy: line[line.length - 1], direction: '沿路线前行' };
+}
