@@ -1,7 +1,7 @@
 export type XY = [number, number];
 export type Mode = 'ordered' | 'score';
 export type Role = 'start' | 'control' | 'finish';
-export type Marker = { id: string; role: Role; xy: XY; code?: string; clue?: string; proof?: number };
+export type Marker = { id: string; role: Role; xy: XY; code?: string; clue?: string; proof?: number; detected?: boolean };
 export type Edge = { id: string; a: string; b: string; line: XY[] };
 export type Anchor = { xy: XY; latitude: number; longitude: number; accuracy: number };
 export type Course = {

@@ -1,14 +1,19 @@
-"""Private LAN service that recognizes a new photograph of an indexed course."""
+"""Recognize course photos and plan walks for the Chang'an campus app."""
 import argparse
 import base64
 import binascii
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import threading
 
+os.environ.setdefault('OPENCV_IO_MAX_IMAGE_PIXELS', '24000000')
 import cv2 as cv
 import numpy as np
+
+from detect_course import detect_course
+from walking import WalkError, plan_walk
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BYTES = 4_500_000
@@ -118,25 +123,25 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
-        if self.path != '/recognize':
+        if self.path not in ('/recognize', '/walk'):
             return self.send_json(404, {'error': 'invalid route'})
         try:
             size = int(self.headers.get('Content-Length', 0))
             if not 0 < size <= MAX_BYTES:
                 return self.send_json(413, {'error': 'image too large'})
             content = json.loads(self.rfile.read(size))
+            if self.path == '/walk':
+                return self.send_json(200, plan_walk(content))
             raw = base64.b64decode(content['image'], validate=True)
             if not raw.startswith(b'\xff\xd8'):
                 return self.send_json(400, {'error': 'invalid JPEG'})
-            image = cv.imdecode(np.frombuffer(raw, dtype=np.uint8), cv.IMREAD_REDUCED_COLOR_2)
-            if image is None or max(image.shape[:2]) > 2500:
+            image = cv.imdecode(np.frombuffer(raw, dtype=np.uint8), cv.IMREAD_COLOR)
+            if image is None or max(image.shape[:2]) > 6500:
                 return self.send_json(400, {'error': 'invalid JPEG'})
-            # Reduced JPEG decoding halves the input coordinates returned by OpenCV.
-            match = self.recognizer.recognize(image)
-            if match:
-                for marker in match['markers']:
-                    marker['xy'] = [coordinate * 2 for coordinate in marker['xy']]
+            match = self.recognizer.recognize(image) or detect_course(image)
             self.send_json(200, match)
+        except WalkError as error:
+            self.send_json(error.status, {'error': str(error)})
         except (ValueError, KeyError, TypeError, binascii.Error, cv.error):
             self.send_json(400, {'error': 'invalid image request'})
 
@@ -145,7 +150,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--bind', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8787)
+    parser.add_argument('--osm-walking', action='store_true', help='enable personal-use OpenStreetMap walking fallback')
     args = parser.parse_args()
+    if args.osm_walking:
+        os.environ['NPU_OSM_WALKING'] = '1'
     cv.setNumThreads(2)
     Handler.recognizer = Recognizer()
     ThreadingHTTPServer((args.bind, args.port), Handler).serve_forever()

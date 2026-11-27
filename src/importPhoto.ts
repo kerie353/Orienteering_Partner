@@ -5,8 +5,11 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { Course, Marker, XY } from './model';
 import { builtin } from './data';
 
-type Recognition = { source: number; markers: { id: string; xy: XY }[] };
-export async function selectPhoto(camera: boolean, url: string): Promise<{ course: Course; matched: boolean } | null> {
+type DetectedMarker = { id?: string; role?: Marker['role']; xy: XY; code?: string };
+type Recognition = { kind?: 'detected'; source?: number; markers: DetectedMarker[] };
+const validPoint = (xy: XY, width: number, height: number) => Array.isArray(xy) && xy.length === 2 &&
+  xy.every((value, axis) => Number.isFinite(value) && value >= 0 && value < [width, height][axis]);
+export async function selectPhoto(camera: boolean, url: string): Promise<{ course: Course; method: 'template' | 'detected' | 'manual'; detectionError?: string } | null> {
   if (camera && Platform.OS !== 'web') {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) throw new Error('请允许相机权限或从相册选择照片。');
@@ -32,6 +35,7 @@ export async function selectPhoto(camera: boolean, url: string): Promise<{ cours
     uri = destination.uri;
   }
   let match: Recognition | null = null;
+  let detectionError: string | undefined;
   if (url && encoded.base64) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
@@ -44,23 +48,43 @@ export async function selectPhoto(camera: boolean, url: string): Promise<{ cours
       });
       if (response.ok) {
         const candidate = await response.json() as Recognition | null;
-        if (candidate && [2, 4].includes(candidate.source) && Array.isArray(candidate.markers)) match = candidate;
-      }
-    } catch {}
+        if (candidate && (candidate.kind === 'detected' || candidate.source === 2 || candidate.source === 4) &&
+            Array.isArray(candidate.markers)) match = candidate;
+      } else detectionError = '识别服务未能处理这张照片';
+    } catch { detectionError = '识别服务暂时无法连接'; }
     finally { clearTimeout(timeout); }
   }
-  const template = match ? builtin(match.source) : null;
-  const markers = template?.markers.flatMap((marker) => {
+  const template = match?.source ? builtin(match.source) : null;
+  const markers: Marker[] = template?.markers.flatMap((marker) => {
     const located = match?.markers.find((candidate) => candidate.id === marker.id);
-    if (!located || !Array.isArray(located.xy) || located.xy.length !== 2 ||
-        !located.xy.every((value, axis) => Number.isFinite(value) && value >= 0 && value < [encoded.width, encoded.height][axis])) return [];
-    const adjusted: Marker = { ...marker, xy: located.xy, proof: template.source ?? undefined };
-    return [adjusted];
+    return located && validPoint(located.xy, encoded.width, encoded.height)
+      ? [{ ...marker, xy: located.xy, proof: template.source ?? undefined }]
+      : [];
   }) ?? [];
+  if (match?.kind === 'detected') {
+    let index = 0;
+    const codes = new Set<string>();
+    for (const point of match.markers) {
+      if (!validPoint(point.xy, encoded.width, encoded.height)) continue;
+      if (point.role === 'start' || point.role === 'finish') {
+        if (!markers.some((marker) => marker.role === point.role)) {
+          markers.push({ id: point.role, role: point.role, xy: point.xy, detected: true });
+        }
+      } else if (point.role === 'control') {
+        index++;
+        const code = point.code && !codes.has(point.code) ? point.code : `P${index}`;
+        codes.add(code);
+        markers.push({ id: `detected-${index}`, role: 'control', xy: point.xy, code, detected: true });
+      }
+    }
+  }
   return {
-    matched: Boolean(template && markers.length === template.markers.length),
-    course: { id, version: 1, name: template ? template.name + ' · 拍摄' : '新拍摄的课程', mode: template?.mode ?? 'ordered',
-      source: template?.source ?? null, imageUri: uri, width: encoded.width, height: encoded.height,
-      markers, edges: [], anchors: [] },
+    method: template && markers.length === template.markers.length ? 'template' : markers.length ? 'detected' : 'manual',
+    detectionError,
+    course: {
+      id, version: 1, name: template ? template.name + ' · 拍摄' : '新拍摄的课程',
+      mode: template?.mode ?? 'score', source: template?.source ?? null,
+      imageUri: uri, width: encoded.width, height: encoded.height, markers, edges: [], anchors: [],
+    },
   };
 }

@@ -1,7 +1,7 @@
 import '@expo/metro-runtime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Image, Platform, ScrollView, StyleSheet, useWindowDimensions, Vibration, View,
+  Image, Linking, Platform, ScrollView, StyleSheet, useWindowDimensions, Vibration, View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -9,6 +9,7 @@ import {
   SegmentedButtons, Snackbar, Text, TextInput,
 } from 'react-native-paper';
 import * as Location from 'expo-location';
+import * as Speech from 'expo-speech';
 import MapView from './MapView';
 import { images, originalOrder, proofFor, sampleCourses } from './data';
 import { selectPhoto } from './importPhoto';
@@ -16,6 +17,8 @@ import { calibration, Fix } from './location';
 import { clock, controls, Course, distance, Edge, Marker, Mode, punch, remaining, Role, Session, validate, XY } from './model';
 import { makeRouter, nextTurn, recommend } from './routing';
 import { emptyState, read, State, write } from './store';
+import { useWalking, walkProgress } from './walking';
+import { validServiceUrl } from './serviceUrl';
 
 const colors = { ink: '#162d23', forest: '#183d2c', lime: '#d9f477', bg: '#f4f5ee', white: '#fffef9',
   muted: '#546658', line: '#d7e0d2', pale: '#e8eddf', warm: '#eeeee3' };
@@ -48,8 +51,12 @@ function AppContent() {
   const [code, setCode] = useState('');
   const [line, setLine] = useState<{ a: string; points: XY[] }>();
   const [anchor, setAnchor] = useState<XY>();
+  const [anchorCoords, setAnchorCoords] = useState('');
+  const [routeAttempt, setRouteAttempt] = useState(0);
   const [gps, setGps] = useState(false);
   const [fix, setFix] = useState<Fix>();
+  const [follow, setFollow] = useState(true);
+  const [voice, setVoice] = useState(false);
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState('');
   const [focus, setFocus] = useState<XY>();
@@ -117,8 +124,23 @@ function AppContent() {
     if (shown.mode !== 'score' || !from || !end || !shown.edges.length) return { order: [], complete: false };
     return recommend(from, todoKey ? todoKey.split(',') : [], end, router);
   }, [shown.mode, shown.edges.length, from, end, todoKey, router]);
-  const routeTarget = shown.mode === 'ordered' ? todo[0]?.id ?? end :
+  const localTarget = shown.mode === 'ordered' ? todo[0]?.id ?? end :
     (todo.some((marker) => marker.id === selected) ? selected : suggestion.order[0] ?? todo[0]?.id ?? end);
+  const manualTarget = shown.mode === 'score' && todo.some((marker) => marker.id === selected);
+  const navigationTargets = (shown.mode === 'ordered' || manualTarget ? todo.filter((marker) => marker.id === localTarget) : todo);
+  const eligible = !todo.length && end ? shown.markers.filter((marker) => marker.id === end) : navigationTargets;
+  const departure = shown.markers.find((marker) => marker.id === from);
+  const navigationActive = (page === 'run' || page === 'course') && !active?.simulated && shown.source !== 5;
+  const online = useWalking(navigationActive ? data.recognitionUrl : '',
+    `${shown.id}:${shown.version}:${from}:${modeName(shown.mode)}:${eligible.map((m) => m.id).join(',')}:${routeAttempt}`,
+    transform && departure ? transform.locate(departure.xy) : undefined,
+    transform ? eligible.map((marker) => ({ id: marker.id, ...transform.locate(marker.xy) })) : [],
+    gps && fix && position ? fix : undefined,
+    transform && shown.mode === 'score' && !manualTarget && todo.length && end
+      ? [...todo, ...shown.markers.filter((marker) => marker.id === end)]
+        .map((marker) => ({ id: marker.id, ...transform.locate(marker.xy) }))
+      : undefined);
+  const routeTarget = online.walk?.target ?? localTarget;
   const routeOrder = page !== 'course' ? [routeTarget] :
     shown.mode === 'ordered' ? [...todo.map((m) => m.id), end] :
     suggestion.complete ? [...suggestion.order, end] : [routeTarget];
@@ -127,7 +149,19 @@ function AppContent() {
     return origin && to ? router(origin, to) : null;
   });
   const connected = plannedLegs.every(Boolean);
-  const route = (connected ? plannedLegs : plannedLegs.slice(0, 1)).flatMap((leg, i) => leg?.line.slice(i ? 1 : 0) ?? []);
+  const onlineRoute = online.walk && transform
+    ? (page === 'course' && online.walk.overview ? online.walk.overview :
+        online.walk.steps.flatMap((step) => step.points)).map(transform.project)
+    : undefined;
+  const route = onlineRoute ?? (connected ? plannedLegs : plannedLegs.slice(0, 1))
+    .flatMap((leg, i) => leg?.line.slice(i ? 1 : 0) ?? []);
+  const guidance = online.walk ? walkProgress(online.walk, gps && fix && position ? fix : undefined) : undefined;
+  const announcement = page === 'run' && voice ? guidance?.instruction : undefined;
+  useEffect(() => {
+    if (!announcement) return;
+    Speech.speak(announcement, { language: 'zh-CN' });
+    return () => { void Speech.stop(); };
+  }, [announcement]);
   const selectedMarker = shown.markers.find((marker) => marker.id === selected);
   const targetMarker = shown.markers.find((marker) => marker.id === routeTarget);
   const panelMarker = selectedMarker ?? targetMarker;
@@ -175,7 +209,10 @@ function AppContent() {
     const started = Date.now();
     setNow(started);
     commit({ ...current.current, active: { id: nonce(), course, started, status: 'running', punches: [], simulated } });
-    select(''); setFocus(undefined); setPage('run');
+    select(''); setFocus(undefined);
+    setFollow(true); setFix(undefined);
+    setGps(!simulated && Boolean(data.recognitionUrl && calibration(course.anchors)));
+    setPage('run');
   }
   function savePunch(id: string) {
     const state = current.current;
@@ -199,7 +236,7 @@ function AppContent() {
     setResult(stopped); setGps(false); setPage('results');
   }
   function openEditor() {
-    setTool('control'); setCode(''); setLine(undefined); select(''); setAnchor(undefined); setFocus(undefined); setPage('edit');
+    setTool('control'); setAnchorCoords(''); setCode(''); setLine(undefined); select(''); setAnchor(undefined); setFocus(undefined); setPage('edit');
   }
   function onMap(event: Parameters<typeof MapView>[0]['onEvent'] extends (e: infer E) => void ? E : never) {
     if (page !== 'edit') {
@@ -211,6 +248,16 @@ function AppContent() {
     if (tool === 'anchor') { setAnchor(xy); return; }
     if (tool === 'route') { addRoadVertex(xy, event.type === 'marker' ? event.id : undefined); return; }
     if (event.type === 'marker') {
+      if (tool === 'start' || tool === 'finish') {
+        if (event.id === tool) return;
+        setCourse({ ...course,
+          markers: [...course.markers.filter((item) => item.id !== event.id && item.role !== tool),
+            { id: tool, role: tool, xy }],
+          edges: course.edges.filter((item) => ![event.id, tool].includes(item.a) && ![event.id, tool].includes(item.b)),
+        });
+        setToast(tool === 'start' ? '已设为起点' : '已设为终点');
+        return;
+      }
       const marker = course.markers.find((item) => item.id === event.id);
       select(event.id); setCode(marker?.code ?? ''); return;
     }
@@ -278,16 +325,18 @@ function AppContent() {
   }
   async function importImage(camera: boolean) {
     const endpointUrl = url.trim();
-    if (endpointUrl && !/^https?:\/\/[^\s/]+/i.test(endpointUrl)) { setToast('请输入有效的 HTTP 或 HTTPS 识别服务地址'); return; }
+    if (!validServiceUrl(endpointUrl)) { setToast('请输入 HTTPS 地址或局域网 HTTP 地址'); return; }
     setBusy(true);
     try {
       const item = await selectPhoto(camera, endpointUrl);
       if (!item) return;
-      const draft = { ...item.course, mode: item.matched ? item.course.mode : mode };
+      const draft = item.course;
       const state = current.current;
       commit({ ...state, recognitionUrl: endpointUrl, courses: [...state.courses, draft] });
-      setCourse(draft); openEditor();
-      setToast(item.matched ? '已识别课程，请检查点圈位置' : '草稿已建立，请在地图上录入控制点');
+      setCourse(draft); setMode(draft.mode); openEditor();
+      setToast(item.method === 'template' ? '已识别课程，请核对点位' : item.method === 'detected' ?
+        `已自动提取 ${controls(draft).length} 个候选控制点，请核对起终点` :
+        item.detectionError ?? (endpointUrl ? '未识别到清晰点圈，可以手动补点' : '已导入照片。连接服务后可自动提取点位'));
     } catch (error) { setToast(error instanceof Error ? error.message : '读图失败'); }
     finally { setBusy(false); }
   }
@@ -306,6 +355,7 @@ function AppContent() {
         {page === 'home' ? <View style={styles.brand}><Icon source="compass" size={23} color={colors.lime} /></View>
           : <Appbar.BackAction onPress={page === 'edit' ? () => openCourse(courses.find((c) => c.id === course.id) ?? course) : goHome} />}
         <Appbar.Content title={headers[page]} titleStyle={styles.header} />
+        {page === 'home' && <Appbar.Action icon="cog-outline" accessibilityLabel="识别与导航服务" onPress={() => setPage('import')} />}
         {page === 'home' && <Appbar.Action icon="history" accessibilityLabel="训练记录" onPress={() => setPage('history')} />}
       </Appbar.Header>
       {!loaded ? <View style={styles.body}><Text>正在读取课程…</Text></View> :
@@ -336,12 +386,17 @@ function AppContent() {
         </ScrollView> :
         page === 'import' ? <ScrollView contentContainerStyle={styles.body}>
           <Text variant="headlineSmall" style={styles.bold}>选取一张完整纸图</Text>
-          <Text style={styles.muted}>保留起终点、点圈和说明表。可选识别服务会尝试匹配内置图 2、图 4。</Text>
+          <Text style={styles.muted}>拍下完整起终点、点圈和说明表。连接服务后自动提取陌生纸图上的候选点位。</Text>
           <Button mode="contained" icon="camera" loading={busy} disabled={busy} onPress={() => importImage(true)}>拍摄课程图</Button>
           <Button mode="outlined" icon="image-outline" disabled={busy} onPress={() => importImage(false)}>从相册选择</Button>
-          <TextInput mode="outlined" label="可选识别服务地址" value={url} onChangeText={setUrl}
+          <TextInput mode="outlined" label="识别与导航服务地址" value={url} onChangeText={setUrl}
             placeholder="https://你的识别服务" autoCapitalize="none" autoCorrect={false} />
-          <Text style={styles.muted}>填写服务地址后，选取的照片会发送至该地址。离线时可直接在图上录入。</Text>
+          <Button mode="text" onPress={() => {
+            if (!validServiceUrl(url.trim())) { setToast('请输入 HTTPS 地址或局域网 HTTP 地址'); return; }
+            commit({ ...current.current, recognitionUrl: url.trim() });
+            setToast('服务地址已保存');
+          }}>保存服务地址</Button>
+          <Text style={styles.muted}>这台服务接收你选的纸图，也会在开启导航时按校准后的坐标请求步行路线。</Text>
         </ScrollView> :
         page === 'history' || page === 'results' ? <ScrollView contentContainerStyle={styles.body}>
           {page === 'results' && result ? <>
@@ -402,7 +457,7 @@ function AppContent() {
               done={active && page === 'run' ? active.punches.map((item) => item.markerId) : []}
               route={page === 'edit' ? [] : route} draft={line?.points} showNetwork={page === 'edit'}
               position={page === 'edit' ? anchor : position} track={page === 'run' ? active?.track : undefined}
-              focus={focus} onEvent={onMap} />
+              focus={page === 'run' && follow && position ? position : focus} onEvent={onMap} />
           </View>
           {page === 'edit' ? <>
             {tool === 'route' && <View style={styles.chips}>
@@ -413,6 +468,21 @@ function AppContent() {
               <Button disabled={!anchor || busy} loading={busy} onPress={captureAnchor}>采集地标定位</Button>
               <Text style={styles.muted}>已采集 {course.anchors.length} 个</Text>
             </View>}
+            {tool === 'anchor' && <>
+              <TextInput dense mode="outlined" label="地标经纬度（经度,纬度 · WGS84）" value={anchorCoords} onChangeText={setAnchorCoords} />
+              <Button disabled={!anchor || !anchorCoords.trim()} onPress={() => {
+                const parts = anchorCoords.trim().split(/[,，]\s*/).map(Number);
+                if (!anchor || parts.length !== 2 || !parts.every(Number.isFinite) ||
+                    !(parts[0] >= 108.747 && parts[0] <= 108.773 && parts[1] >= 34.022 && parts[1] <= 34.042)) {
+                  setToast('请输入长安校区内的 WGS84 经度和纬度'); return;
+                }
+                setCourse({ ...course, anchors: [...course.anchors, {
+                  xy: anchor, longitude: parts[0], latitude: parts[1], accuracy: 0,
+                }] });
+                setAnchor(undefined); setAnchorCoords('');
+              }}>添加已知地标</Button>
+              <Text style={styles.muted}>选择三个分散的对应地标后即可为纸图规划步行路线。</Text>
+            </>}
             {selectedMarker && tool !== 'route' && tool !== 'anchor' && <View style={styles.chips}>
               <Button compact disabled={selectedMarker.role !== 'control' || !code.trim()} onPress={() => {
                 if (controls(course).some((m) => m.id !== selected && m.code === code.trim())) {
@@ -432,15 +502,30 @@ function AppContent() {
           </> : shown.source !== 5 && <>
             <View style={styles.pointCard}>
               <View style={styles.split}><Text variant="titleMedium" style={styles.bold}>{station}{label(panelMarker)}</Text>
-                {page === 'run' && targetMarker && <Button compact onPress={() => { select(targetMarker.id); setFocus([...targetMarker.xy]); }}>查看目标</Button>}</View>
+                {page === 'run' && targetMarker && <Button compact onPress={() => { setFollow(false); select(targetMarker.id); setFocus([...targetMarker.xy]); }}>查看目标</Button>}</View>
               {panelMarker && <Text style={styles.muted}>{panelMarker.clue ??
                 (proof ? '点标位置线索见原表' : '此点暂无说明')}
                 {estimate ? ` · ${estimate.latitude.toFixed(5)}, ${estimate.longitude.toFixed(5)}（估计）` :
                   ` · 图上 ${Math.round(panelMarker.xy[0])}, ${Math.round(panelMarker.xy[1])}`}</Text>}
               {proof && <Image source={proof} style={styles.proof} resizeMode="contain" accessibilityLabel="纸质点标说明原表" />}
-              <Text style={styles.muted}>{route.length > 1 ? (connected ? '绿色路线沿已录入路段，通行待走测' : '地图仅显示当前已连接路段')
-                : '当前路段待标绘，可按图上点位练习'}</Text>
-              {page === 'run' && turn && <Text style={styles.bold}>
+              {online.walk && guidance && <>
+                <Text variant="titleMedium" style={styles.bold}>{guidance.instruction}</Text>
+                <Text style={styles.muted}>{online.walk.provider === 'amap' ? '高德步行' : 'OpenStreetMap 步行'} · 剩余约 {Math.round(guidance.remaining)} 米
+                  {online.walk.duration > 0 ? ` · 约 ${Math.max(1, Math.ceil(online.walk.duration * guidance.remaining / Math.max(1, online.walk.distance) / 60))} 分钟` : ''}</Text>
+                {online.walk.provider === 'osm' && <Text style={styles.muted}>
+                  <Text onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')}>© OpenStreetMap 贡献者</Text>
+                  {' · '}<Text onPress={() => Linking.openURL('https://www.openstreetmap.org/fixthemap')}>修改地图</Text>
+                </Text>}
+                {!!online.walk.roadOffset && <Text style={styles.muted}>道路接近点与点标相距约 {online.walk.roadOffset} 米，末段请按纸图寻找。</Text>}
+              </>}
+              {online.loading && <Text style={styles.muted}>{online.walk ? '正在重新规划步行路线…' : '正在规划步行路线…'}</Text>}
+              {online.error && <View style={styles.chips}>
+                <Text style={styles.muted}>{online.error}</Text><Button compact onPress={() => setRouteAttempt((value) => value + 1)}>重算</Button>
+              </View>}
+              {!online.walk && !online.loading && !online.error && <Text style={styles.muted}>
+                {route.length > 1 ? '路线沿已录入路段' : !transform ?
+                  '标定三个对应地标后可自动规划步行路线' : '连接导航服务后可自动算路'}</Text>}
+              {page === 'run' && !online.walk && turn && <Text style={styles.bold}>
                 {turnMeters !== undefined && turn.direction !== '沿路线前行' ? `约 ${Math.round(turnMeters)} 米后` : ''}
                 {turn.direction}
               </Text>}
@@ -449,24 +534,33 @@ function AppContent() {
               </Text>}
             </View>
             {page === 'course' ? <>
-              {shown.mode === 'score' && suggestion.complete && suggestion.order.length > 0 && <Text style={styles.muted}>
+              {online.walk?.order && <Text style={styles.muted}>
+                推荐路线 {online.walk.order.map((id) => id === end ? '终点' : points.find((point) => point.id === id)?.code).filter(Boolean).join(' → ')}
+                {online.walk.totalDistance ? ` · 全程约 ${Math.round(online.walk.totalDistance)} 米` : ''}
+              </Text>}
+              {!online.walk?.order && shown.mode === 'score' && suggestion.complete && suggestion.order.length > 0 && <Text style={styles.muted}>
                 推荐到访次序 {suggestion.order.map((id) => points.find((point) => point.id === id)?.code).join(' → ')}
               </Text>}
               <Button mode="contained" icon="play" onPress={() => begin()}>开始训练</Button>
               <View style={styles.chips}><Button onPress={openEditor}>编辑地图</Button>
+                {!transform && <Button onPress={() => { openEditor(); setTool('anchor'); }}>校准地图</Button>}
+                {!data.recognitionUrl && <Button onPress={() => setPage('import')}>连接导航服务</Button>}
                 <Button onPress={() => begin(true)}>模拟训练</Button></View>
             </> : active && <>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
                 {(todo.length ? todo : end ? [endpoint(shown, 'finish')!] : []).map((marker) =>
                   <Chip selected={marker.id === panelMarker?.id} key={marker.id} onPress={() => {
-                    select(marker.id); setFocus([...marker.xy]);
+                    setFollow(false); select(marker.id); setFocus([...marker.xy]);
                   }}>{label(marker)}</Chip>)}
               </ScrollView>
               <Button mode="contained" icon="check" disabled={!panelMarker} onPress={() => {
                 if (panelMarker) savePunch(panelMarker.id);
               }}>{active.simulated ? '模拟到访' : '手动确认到访'}</Button>
               <View style={styles.chips}><Button disabled={!transform} onPress={() => setGps(!gps)}>
-                {gps ? '关闭 GPS 估算' : '开启 GPS 估算'}</Button><Button onPress={stop}>结束训练</Button></View>
+                {gps ? '关闭 GPS 定位' : '开启 GPS 定位'}</Button>
+                {gps && <Button onPress={() => setFollow(!follow)}>{follow ? '暂停跟随位置' : '跟随我的位置'}</Button>}
+                {online.walk && <Button onPress={() => setVoice(!voice)}>{voice ? '关闭语音' : '开启语音'}</Button>}
+                <Button onPress={stop}>结束训练</Button></View>
               {active.punches.length > 0 && <Text style={styles.muted}>上一段 {clock(active.punches.at(-1)!.elapsed -
                 (active.punches.at(-2)?.elapsed ?? 0))}</Text>}
               <Text style={styles.muted}>{gps ? (fix ? `手机定位误差约 ${Math.round(fix.accuracy)} 米` : '正在获取定位')

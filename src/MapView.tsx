@@ -62,7 +62,6 @@ export default function MapView({ course, onEvent, ...layers }: Props) {
   const mapSource = useMemo(() => ({ html: viewer }), []);
   const { done, target, selected, route, draft, track, position, showNetwork, focus } = layers;
   const state = useMemo(() => ({
-    image, size: [course.width, course.height],
     markers: course.markers.map((marker: Marker) => ({
       ...marker, label: marker.code ? '点标 ' + marker.code : marker.role === 'start' ? '起点' : '终点',
       done: done?.includes(marker.id), target: target === marker.id, selected: selected === marker.id,
@@ -73,12 +72,18 @@ export default function MapView({ course, onEvent, ...layers }: Props) {
     ].map((m) => m.xy) : [],
     route: route ?? [], draft: draft ?? [], track: track ?? [], position, focus,
     network: showNetwork ? course.edges.map((edge) => edge.line) : [],
-  }), [image, course, done, target, selected, route, draft, track, position, showNetwork, focus]);
-  useEffect(() => {
-    if (!loaded || !image) return;
-    const payload = JSON.stringify(state);
+  }), [course, done, target, selected, route, draft, track, position, showNetwork, focus]);
+  function post(message: unknown) {
+    const payload = JSON.stringify(message);
     if (Platform.OS === 'web') browser.current?.contentWindow?.postMessage(payload, '*');
     else native.current?.postMessage(payload);
+  }
+  useEffect(() => {
+    if (loaded && image) post({ image, size: [course.width, course.height] });
+  }, [loaded, image, course.width, course.height]);
+  useEffect(() => {
+    if (!loaded || !image) return;
+    post(state);
   }, [state, loaded, image]);
   function receive(data: unknown) {
     if (typeof data !== 'string') return;

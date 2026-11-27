@@ -2,17 +2,23 @@
   "expo": {
     "name": "长安定向",
     "slug": "changan-orienteering",
-    "version": "0.1.1",
+    "version": "0.2.0",
     "scheme": "changannav",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "android": {
       "package": "com.orienteering.changan",
-      "versionCode": 2
+      "versionCode": 3
     },
     "ios": {
       "bundleIdentifier": "com.orienteering.changan",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "连接你在局域网运行的纸图识别与步行导航服务。",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
     },
     "plugins": [
       [
@@ -30,7 +36,8 @@
         }
       ],
       "expo-asset",
-      "expo-sqlite"
+      "expo-sqlite",
+      "./scripts/with-lan-service.cjs"
     ]
   }
 }
