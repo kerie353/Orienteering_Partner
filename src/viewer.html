@@ -31,7 +31,11 @@ function update(state) {
     size = state.size;
     if (image) map.removeLayer(image);
     const bounds = [[0,0],[size[1],size[0]]];
-    image = L.imageOverlay(state.image, bounds).addTo(map);
+    const nextImage = L.imageOverlay(state.image, bounds);
+    image = nextImage;
+    nextImage.on('load', () => { if (image === nextImage) send({type:'image-loaded'}); });
+    nextImage.on('error', () => { if (image === nextImage) send({type:'image-error'}); });
+    nextImage.addTo(map);
     image.bringToBack();
     map.fitBounds(bounds, {padding:[5,5]});
     map.setMaxBounds(L.latLngBounds(bounds).pad(0.35));
@@ -69,7 +73,9 @@ function receive(event) {
 window.addEventListener('message',receive);
 document.addEventListener('message',receive);
 map.whenReady(() => map.invalidateSize());
-new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById('map'));
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById('map'));
+}
 send({type:'ready'});
 </script>
 </body>

@@ -2,12 +2,13 @@
   "expo": {
     "name": "长安定向",
     "slug": "changan-orienteering",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "scheme": "changannav",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "android": {
-      "package": "com.orienteering.changan"
+      "package": "com.orienteering.changan",
+      "versionCode": 2
     },
     "ios": {
       "bundleIdentifier": "com.orienteering.changan",

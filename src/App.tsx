@@ -202,7 +202,6 @@ function AppContent() {
     setTool('control'); setCode(''); setLine(undefined); select(''); setAnchor(undefined); setFocus(undefined); setPage('edit');
   }
   function onMap(event: Parameters<typeof MapView>[0]['onEvent'] extends (e: infer E) => void ? E : never) {
-    if (event.type === 'ready') return;
     if (page !== 'edit') {
       if (event.type === 'marker') { select(event.id); setFocus(undefined); }
       return;
