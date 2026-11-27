@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>/* LEAFLET_CSS */
+html,body,#map{width:100%;height:100%;margin:0;background:#e7ecdf}
+.leaflet-container{font-family:system-ui,sans-serif}
+.pin{display:grid;place-items:center;box-sizing:border-box;width:32px;height:32px;border:2px solid white;border-radius:50%;color:white;font-size:12px;font-weight:800;background:#434c43;box-shadow:0 1px 4px #152d23aa}
+.pin.target{background:#d9f478;color:#172c20;border-color:#1a3627}.pin.done{background:#267451}.pin.selected{outline:3px solid #eea845}.pin.endpoint{border-radius:9px;background:#183a2c}.pin.target.endpoint{background:#d9f478}
+</style>
+</head>
+<body>
+<div id="map" aria-label="课程地图"></div>
+<script>/* LEAFLET_JS */</script>
+<script>
+const map = L.map('map', {crs:L.CRS.Simple, minZoom:-6, maxZoom:4, zoomSnap:0.25, zoomControl:false, attributionControl:false});
+L.control.zoom({position:'bottomright'}).addTo(map);
+const overlay = L.layerGroup().addTo(map);
+let image, size, activeImage;
+function send(message) {
+  const json = JSON.stringify(message);
+  if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(json);
+  else parent.postMessage(json, '*');
+}
+const coords = (xy) => [size[1] - xy[1], xy[0]];
+function update(state) {
+  if (!state.image) return;
+  if (activeImage !== state.image) {
+    activeImage = state.image;
+    size = state.size;
+    if (image) map.removeLayer(image);
+    const bounds = [[0,0],[size[1],size[0]]];
+    image = L.imageOverlay(state.image, bounds).addTo(map);
+    image.bringToBack();
+    map.fitBounds(bounds, {padding:[5,5]});
+    map.setMaxBounds(L.latLngBounds(bounds).pad(0.35));
+  }
+  overlay.clearLayers();
+  const draw = (line, style) => {
+    if (line.length > 1) L.polyline(line.map(coords), style).addTo(overlay);
+  };
+  draw(state.courseLine, {color:'#983e52',weight:2,dashArray:'5 6',opacity:.75});
+  for (const line of state.network) draw(line,{color:'#245845',weight:3,opacity:.8});
+  draw(state.route,{color:'#116749',weight:5,opacity:.95});
+  draw(state.draft,{color:'#e18b2a',weight:4,dashArray:'4 5'});
+  draw(state.track,{color:'#2856b1',weight:3,opacity:.85});
+  for (const marker of state.markers) {
+    const node = document.createElement('div');
+    node.className = 'pin' + (marker.done?' done':'') + (marker.target?' target':'') +
+      (marker.selected?' selected':'') + (marker.role==='control'?'':' endpoint');
+    node.textContent = marker.done ? '✓' : marker.role==='start' ? '起' : marker.role==='finish' ? '终' : marker.code;
+    const icon = L.divIcon({html:node,className:'',iconSize:[32,32],iconAnchor:[16,16]});
+    L.marker(coords(marker.xy), {icon,title:marker.label,alt:marker.label}).on('click', () => {
+      send({type:'marker',id:marker.id,xy:marker.xy});
+    }).addTo(overlay);
+  }
+  if (state.position) {
+    L.circleMarker(coords(state.position),{radius:7,fillOpacity:1,fillColor:'#2856b1',color:'white',weight:2}).addTo(overlay);
+  }
+  if (state.focus) map.panTo(coords(state.focus),{animate:false});
+}
+map.on('click', ({latlng}) => {
+  if (size) send({type:'tap',xy:[latlng.lng,size[1]-latlng.lat]});
+});
+function receive(event) {
+  try { update(JSON.parse(event.data)); } catch (error) {}
+}
+window.addEventListener('message',receive);
+document.addEventListener('message',receive);
+map.whenReady(() => map.invalidateSize());
+new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById('map'));
+send({type:'ready'});
+</script>
+</body>
+</html>

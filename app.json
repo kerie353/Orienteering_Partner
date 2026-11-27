@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "长安定向",
+    "slug": "changan-orienteering",
+    "version": "0.1.0",
+    "scheme": "changannav",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "android": {
+      "package": "com.orienteering.changan"
+    },
+    "ios": {
+      "bundleIdentifier": "com.orienteering.changan",
+      "supportsTablet": true
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "访问你选取的定向越野纸图照片。",
+          "cameraPermission": "拍摄用于定向训练的纸图。",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "使用前台定位在已校准纸图上显示你的位置。"
+        }
+      ],
+      "expo-asset",
+      "expo-sqlite"
+    ]
+  }
+}

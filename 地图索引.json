@@ -1,0 +1,654 @@
+{
+  "schemaVersion": 1,
+  "coordinateSystem": "原始 JPEG 像素，左上原点，x 向右，y 向下。手读圈心是初始标注，需原图复核；无地理坐标。",
+  "sheets": [
+    {
+      "id": "sheet-01",
+      "image": "map/20261127-231532.315-1.jpg",
+      "sha256": "f1cd3f801d12364e91173f273e88d7e7276cd68d570c67f2a9a1b4da2aa3bad1",
+      "imageSize": [
+        4096,
+        3072
+      ],
+      "kind": "ordered",
+      "printedCourse": "1",
+      "printedLengthKm": 2.3,
+      "printedFinishLegM": 210,
+      "orderedCodes": [
+        "34",
+        "32",
+        "39",
+        "38",
+        "35",
+        "55",
+        "50",
+        "40",
+        "57",
+        "53",
+        "45",
+        "33",
+        "36",
+        "31"
+      ],
+      "markers": [
+        {
+          "role": "start",
+          "xy": [
+            1009,
+            955
+          ]
+        },
+        {
+          "role": "control",
+          "code": "34",
+          "xy": [
+            1816,
+            2430
+          ]
+        },
+        {
+          "role": "control",
+          "code": "32",
+          "xy": [
+            1988,
+            2578
+          ]
+        },
+        {
+          "role": "control",
+          "code": "39",
+          "xy": [
+            2280,
+            2271
+          ]
+        },
+        {
+          "role": "control",
+          "code": "38",
+          "xy": [
+            1780,
+            2081
+          ]
+        },
+        {
+          "role": "control",
+          "code": "35",
+          "xy": [
+            1548,
+            2108
+          ]
+        },
+        {
+          "role": "control",
+          "code": "55",
+          "xy": [
+            943,
+            1991
+          ]
+        },
+        {
+          "role": "control",
+          "code": "50",
+          "xy": [
+            1048,
+            1912
+          ]
+        },
+        {
+          "role": "control",
+          "code": "40",
+          "xy": [
+            1265,
+            1548
+          ]
+        },
+        {
+          "role": "control",
+          "code": "57",
+          "xy": [
+            2159,
+            1105
+          ]
+        },
+        {
+          "role": "control",
+          "code": "53",
+          "xy": [
+            2424,
+            961
+          ]
+        },
+        {
+          "role": "control",
+          "code": "45",
+          "xy": [
+            2437,
+            1247
+          ]
+        },
+        {
+          "role": "control",
+          "code": "33",
+          "xy": [
+            2003,
+            970
+          ]
+        },
+        {
+          "role": "control",
+          "code": "36",
+          "xy": [
+            1843,
+            1187
+          ]
+        },
+        {
+          "role": "control",
+          "code": "31",
+          "xy": [
+            1650,
+            994
+          ]
+        },
+        {
+          "role": "finish",
+          "xy": [
+            961,
+            888
+          ]
+        }
+      ],
+      "markerStatus": "visual_estimate"
+    },
+    {
+      "id": "sheet-02",
+      "image": "map/20261127-231532.315-2.jpg",
+      "sha256": "aed5543555bc4e42980e774441c13008702f27e55756d7a242d2d4e7108832cb",
+      "imageSize": [
+        4096,
+        3072
+      ],
+      "kind": "ordered",
+      "printedCourse": "1",
+      "printedLengthKm": 1.5,
+      "printedFinishLegM": 80,
+      "orderedCodes": [
+        "34",
+        "33",
+        "32",
+        "42",
+        "41",
+        "43",
+        "38",
+        "37",
+        "40",
+        "36",
+        "35",
+        "31"
+      ],
+      "markers": [
+        {
+          "role": "start",
+          "xy": [
+            2153,
+            874
+          ]
+        },
+        {
+          "role": "control",
+          "code": "34",
+          "xy": [
+            1491,
+            724
+          ]
+        },
+        {
+          "role": "control",
+          "code": "33",
+          "xy": [
+            1537,
+            1127
+          ]
+        },
+        {
+          "role": "control",
+          "code": "32",
+          "xy": [
+            1871,
+            1405
+          ]
+        },
+        {
+          "role": "control",
+          "code": "42",
+          "xy": [
+            970,
+            1611
+          ]
+        },
+        {
+          "role": "control",
+          "code": "41",
+          "xy": [
+            1383,
+            1769
+          ]
+        },
+        {
+          "role": "control",
+          "code": "43",
+          "xy": [
+            1248,
+            2312
+          ]
+        },
+        {
+          "role": "control",
+          "code": "38",
+          "xy": [
+            1497,
+            2479
+          ]
+        },
+        {
+          "role": "control",
+          "code": "37",
+          "xy": [
+            1655,
+            2705
+          ]
+        },
+        {
+          "role": "control",
+          "code": "40",
+          "xy": [
+            2376,
+            2731
+          ]
+        },
+        {
+          "role": "control",
+          "code": "36",
+          "xy": [
+            2074,
+            2067
+          ]
+        },
+        {
+          "role": "control",
+          "code": "35",
+          "xy": [
+            2261,
+            1752
+          ]
+        },
+        {
+          "role": "control",
+          "code": "31",
+          "xy": [
+            2386,
+            1225
+          ]
+        },
+        {
+          "role": "finish",
+          "xy": [
+            2438,
+            894
+          ]
+        }
+      ],
+      "markerStatus": "visual_estimate"
+    },
+    {
+      "id": "sheet-03",
+      "image": "map/20261127-231532.315-3.jpg",
+      "sha256": "2e0b04e197df957d4556583039a79e8c91b8ff42a04e2db3a8eb3ea98c132c51",
+      "imageSize": [
+        4096,
+        3072
+      ],
+      "kind": "ordered",
+      "printedCourse": "5",
+      "printedLengthKm": 2.2,
+      "printedFinishLegM": 290,
+      "orderedCodes": [
+        "31",
+        "32",
+        "33",
+        "34",
+        "35",
+        "36",
+        "37",
+        "38",
+        "39",
+        "40",
+        "41",
+        "42",
+        "43",
+        "44"
+      ],
+      "markers": [
+        {
+          "role": "start",
+          "xy": [
+            937,
+            1331
+          ]
+        },
+        {
+          "role": "control",
+          "code": "31",
+          "xy": [
+            1054,
+            1840
+          ]
+        },
+        {
+          "role": "control",
+          "code": "32",
+          "xy": [
+            1304,
+            1747
+          ]
+        },
+        {
+          "role": "control",
+          "code": "33",
+          "xy": [
+            1262,
+            2000
+          ]
+        },
+        {
+          "role": "control",
+          "code": "34",
+          "xy": [
+            744,
+            2114
+          ]
+        },
+        {
+          "role": "control",
+          "code": "35",
+          "xy": [
+            617,
+            1786
+          ]
+        },
+        {
+          "role": "control",
+          "code": "36",
+          "xy": [
+            916,
+            1714
+          ]
+        },
+        {
+          "role": "control",
+          "code": "37",
+          "xy": [
+            1036,
+            2199
+          ]
+        },
+        {
+          "role": "control",
+          "code": "38",
+          "xy": [
+            1563,
+            2406
+          ]
+        },
+        {
+          "role": "control",
+          "code": "39",
+          "xy": [
+            2581,
+            2178
+          ]
+        },
+        {
+          "role": "control",
+          "code": "40",
+          "xy": [
+            2560,
+            1894
+          ]
+        },
+        {
+          "role": "control",
+          "code": "41",
+          "xy": [
+            2711,
+            1593
+          ]
+        },
+        {
+          "role": "control",
+          "code": "42",
+          "xy": [
+            2602,
+            1346
+          ]
+        },
+        {
+          "role": "control",
+          "code": "43",
+          "xy": [
+            2406,
+            1078
+          ]
+        },
+        {
+          "role": "control",
+          "code": "44",
+          "xy": [
+            1864,
+            910
+          ]
+        },
+        {
+          "role": "finish",
+          "xy": [
+            1087,
+            1352
+          ]
+        }
+      ],
+      "markerStatus": "visual_estimate"
+    },
+    {
+      "id": "sheet-04",
+      "image": "map/20261127-231532.315-4.jpg",
+      "sha256": "530da6d3dd9222af3d999538b51b51542bf46528cf9a3e038c0420a0f59c1ebd",
+      "imageSize": [
+        4096,
+        3072
+      ],
+      "kind": "free_order_candidate",
+      "markers": [
+        {
+          "role": "start",
+          "xy": [
+            1258,
+            1582
+          ]
+        },
+        {
+          "role": "control",
+          "code": "46",
+          "xy": [
+            1386,
+            2001
+          ]
+        },
+        {
+          "role": "control",
+          "code": "47",
+          "xy": [
+            1773,
+            2345
+          ]
+        },
+        {
+          "role": "control",
+          "code": "48",
+          "xy": [
+            2048,
+            1549
+          ]
+        },
+        {
+          "role": "control",
+          "code": "49",
+          "xy": [
+            2222,
+            1696
+          ]
+        },
+        {
+          "role": "control",
+          "code": "50",
+          "xy": [
+            2494,
+            1418
+          ]
+        },
+        {
+          "role": "control",
+          "code": "51",
+          "xy": [
+            2274,
+            1359
+          ]
+        },
+        {
+          "role": "control",
+          "code": "52",
+          "xy": [
+            2310,
+            2260
+          ]
+        },
+        {
+          "role": "control",
+          "code": "53",
+          "xy": [
+            1619,
+            1326
+          ]
+        },
+        {
+          "role": "control",
+          "code": "54",
+          "xy": [
+            1658,
+            2129
+          ]
+        },
+        {
+          "role": "control",
+          "code": "55",
+          "xy": [
+            1927,
+            1261
+          ]
+        },
+        {
+          "role": "control",
+          "code": "56",
+          "xy": [
+            2087,
+            1752
+          ]
+        },
+        {
+          "role": "control",
+          "code": "57",
+          "xy": [
+            1842,
+            1592
+          ]
+        },
+        {
+          "role": "control",
+          "code": "58",
+          "xy": [
+            2346,
+            1579
+          ]
+        },
+        {
+          "role": "control",
+          "code": "59",
+          "xy": [
+            1691,
+            1873
+          ]
+        },
+        {
+          "role": "control",
+          "code": "60",
+          "xy": [
+            1763,
+            1385
+          ]
+        },
+        {
+          "role": "finish",
+          "xy": [
+            1127,
+            1651
+          ]
+        }
+      ],
+      "markerStatus": "visual_estimate",
+      "controlCodes": [
+        "46",
+        "47",
+        "48",
+        "49",
+        "50",
+        "51",
+        "52",
+        "53",
+        "54",
+        "55",
+        "56",
+        "57",
+        "58",
+        "59",
+        "60"
+      ],
+      "printedStart": "S1",
+      "printedFinish": "F1",
+      "scores": null
+    },
+    {
+      "id": "sheet-05",
+      "image": "map/20261127-231532.315-5.jpg",
+      "sha256": "ec78de59079d78552ba5063c6d500b8d39864051c2790223a976087090375a10",
+      "imageSize": [
+        4096,
+        3072
+      ],
+      "kind": "legend",
+      "printedStandards": [
+        "ISSprOM 2019-2",
+        "ISCD 2018",
+        "ISOM 2017-2"
+      ]
+    },
+    {
+      "id": "sheet-06",
+      "image": "map/20261127-231532.315-6.jpg",
+      "sha256": "50d6f006ad5f56e4b3f57699a9940cd6827db1aaf0718c26f7c4d0717a4835be",
+      "imageSize": [
+        4096,
+        3072
+      ],
+      "kind": "control_map"
+    }
+  ]
+}
